@@ -10,7 +10,7 @@ Each entry gives the question, the options considered, the decision and its cons
 | D-002 | Where deficit round robin runs | PLAN §5 Q1 | Decided |
 | D-003 | Lease timeout, heartbeat, slow workers | PLAN §5 Q2 | Decided |
 | D-004 | Throttle vs failure, retries, fencing token | PLAN §5 Q3 | Decided |
-| D-005 | Numbers in docs | CLAUDE.md vs PLAN | Decided |
+| D-005 | Numbers in docs | the project rules vs PLAN | Decided |
 | D-006 | Companion libraries for PLAN tools | Follows D-001 | Decided |
 | D-007 | What admission control sheds | PLAN §5 Q4 | Decided |
 | D-008 | Where Postgres-as-a-queue stops scaling | PLAN §5 Q5 | Decided |
@@ -146,7 +146,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-005 · Numbers in docs
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** CLAUDE.md says "never put a number in README.md or docs/ unless a script in the repo produced it", while PLAN asks for non-functional requirements with numbers.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** the project rules say "never put a number in README.md or docs/ unless a script in the repo produced it", while PLAN asks for non-functional requirements with numbers.
 - **Options:**
   - A. The rule covers measured results only.
   - B. Config defaults are allowed, but targets are stated only in words.
@@ -274,7 +274,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - Each job kind declares an integer cost of at least 1 (default 1).
   - Each round, a backlogged shop's deficit grows by its weight times the base quantum.
   - The shop may claim while its deficit is at least the cost of its next job, and each claim subtracts that cost.
-- **Changes Q6:** Q6 now reads *"Under saturation, each backlogged shop gets at least its weighted share of cost units, within tolerance."* With a single job kind, as in Black Friday, cost units equal claims. This PR updates the Q6 wording in `CLAUDE.md` and `PLAN.md` to match.
+- **Changes Q6:** Q6 now reads *"Under saturation, each backlogged shop gets at least its weighted share of cost units, within tolerance."* With a single job kind, as in Black Friday, cost units equal claims. This PR updates the Q6 wording in the project rules and `PLAN.md` to match.
 - **Why not B:** it is weighted round robin under another name.
 - **Why not C:** the charge arrives only after the job finishes, so scheduling decisions use stale data and Q6 is harder to state exactly.
 
@@ -391,7 +391,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-021 · Go toolchain
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. Go and golangci-lint are not installed on this Mac, and CLAUDE.md forbids installing anything.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. Go and golangci-lint are not installed on this Mac, and the project rules forbid installing anything.
 - **Options:**
   - A. The user installs Go and golangci-lint.
   - B. Run the toolchain in Docker.
@@ -602,7 +602,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Decision:** A.
   - `statement_timestamp()` is the database clock read when each statement starts. It is still the database's clock, so NFR-14 holds, and it is stable within a statement, so the reaper and claim queries can still use their indexes.
   - Every statement that sets or checks a lease, a fencing predicate, `run_at` for a retry, or a claim time uses it. Design §6.1, §6.3, §7, §8, §9 and §23 now say so (approved by the user).
-  - Where `requirements.md`, `architecture.md` and `CLAUDE.md` write `now()`, they mean "the database clock", and are unchanged.
+  - Where `requirements.md`, `architecture.md` and the project rules write `now()`, they mean "the database clock", and are unchanged.
 - **Why not B:** two clocks to reason about, and `clock_timestamp()` is volatile, so it can't drive an index scan.
 - **Consequences:** a test holds `run.Tx()` open past the lease and checks that the completion affects 0 rows (P2-1).
 
@@ -911,5 +911,5 @@ Each entry gives the question, the options considered, the decision and its cons
   - The new digest is `sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9`, read from the registry's index for `golang:1.27.4-trixie`. The image is the same official one, one patch release newer, and it runs only in Docker.
   - After the change `make audit` reports no vulnerabilities in either `govulncheck` or `npm audit`.
   - The bench runs and the chaos run in this phase's results were built with Go 1.27.3. A patch release changes no behaviour this project depends on, but the results were not repeated on 1.27.4.
-- **Why not B:** CLAUDE.md requires `make audit` to pass.
+- **Why not B:** the project rules require `make audit` to pass.
 - **Why not C:** the bump is two lines of pins and the PR needs a passing audit now.
