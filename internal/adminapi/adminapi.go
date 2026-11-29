@@ -132,8 +132,12 @@ func ParseRetryAfter(v string, now time.Time) (time.Duration, bool) {
 		if math.IsNaN(secs) || math.IsInf(secs, 0) || secs < 0 || strings.ContainsAny(v, "eExXpP") {
 			return 0, false
 		}
-		d := time.Duration(math.Ceil(secs * float64(time.Second)))
-		return min(d, maxRetryAfter), true
+		// Cap before converting: a float too large for a Duration converts to a
+		// different value on amd64 (the minimum) than on arm64 (the maximum).
+		if secs >= maxRetryAfter.Seconds() {
+			return maxRetryAfter, true
+		}
+		return time.Duration(math.Ceil(secs * float64(time.Second))), true
 	}
 	if t, err := http.ParseTime(v); err == nil {
 		return min(max(0, t.Sub(now)), maxRetryAfter), true
