@@ -1,6 +1,6 @@
 # Phases
 
-Each phase is one PR, started only when asked ("Start phase N") and run by the workflow in `CLAUDE.md`. A phase is done when every acceptance criterion below has code and a test that proves it, and when `make lint`, `make test` and `make audit` pass, along with any check the phase names.
+Each phase is one PR, started only when asked ("Start phase N") and run by the workflow in the project rules. A phase is done when every acceptance criterion below has code and a test that proves it, and when `make lint`, `make test` and `make audit` pass, along with any check the phase names.
 
 - **Criterion IDs:** each criterion has an ID of the form `P<phase>-<n>`. It cites the requirement it serves: AC-x.y and NFR-n in [`requirements.md`](requirements.md), Q1–Q8 invariants, and D-xxx decisions.
 - **Values:** every value is a setting or a target (D-005). If a target is missed, work stops and the user decides (D-027).
