@@ -2,6 +2,8 @@
 
 The diagrams for the queue. [`design.md`](design.md) gives the mechanisms behind each one, and [`decisions.md`](decisions.md) gives the reasons (D-xxx). GitHub renders every diagram here as Mermaid.
 
+The diagrams show the full design. Not built yet: the console, the read and dead-letter APIs, the `/metrics` endpoints, and the sharded queue in section 8.
+
 ## 1. Components
 
 ```mermaid
@@ -38,7 +40,7 @@ flowchart LR
 
 ## 2. Deployment (Docker Compose)
 
-Every published port is bound to `127.0.0.1` (NFR-16). The `tools` image runs Go, golangci-lint and govulncheck, because nothing is installed on the Mac (D-021).
+Every published port is bound to `127.0.0.1` (NFR-16). The `tools` image runs Go, golangci-lint and govulncheck, so nothing is installed on the host (D-021).
 
 ```mermaid
 flowchart TB
@@ -243,7 +245,7 @@ erDiagram
   }
 ```
 
-## 8. Sharded queue (3+, wave 2)
+## 8. Sharded queue (planned)
 
 All 16 logical partitions live in one Postgres. A node is one dispatcher plus its workers, and it owns its partitions through leases that carry an epoch (D-016).
 

@@ -1,27 +1,27 @@
 # Decisions
 
-Every question settled for this project, with the answer and the reasoning behind it. Phase 0 entries settle the questions in PLAN.md §5 and the gaps found while reading it. Later entries record decisions made mid-phase and every change to `requirements.md`, `architecture.md` or `design.md`.
+Why the queue works the way it does. Phase 0 entries settle the questions I started with and the gaps I found while planning. Later entries record decisions made while building, and every change to `requirements.md`, `architecture.md` or `design.md`.
 
 Each entry gives the question, the options considered, the decision and its consequences. Timeouts, intervals and limits in these entries are configuration defaults, not measurements.
 
 | ID | Topic | Source | Status |
 |---|---|---|---|
-| D-001 | Dependency rule | User constraint | Decided |
-| D-002 | Where deficit round robin runs | PLAN §5 Q1 | Decided |
-| D-003 | Lease timeout, heartbeat, slow workers | PLAN §5 Q2 | Decided |
-| D-004 | Throttle vs failure, retries, fencing token | PLAN §5 Q3 | Decided |
-| D-005 | Numbers in docs | the project rules vs PLAN | Decided |
-| D-006 | Companion libraries for PLAN tools | Follows D-001 | Decided |
-| D-007 | What admission control sheds | PLAN §5 Q4 | Decided |
-| D-008 | Where Postgres-as-a-queue stops scaling | PLAN §5 Q5 | Decided |
-| D-009 | Black Friday experiment settings | PLAN §5 Q6 | Decided |
+| D-001 | Dependency rule | Starting constraint | Decided |
+| D-002 | Where deficit round robin runs | Opening question | Decided |
+| D-003 | Lease timeout, heartbeat, slow workers | Opening question | Decided |
+| D-004 | Throttle vs failure, retries, fencing token | Opening question | Decided |
+| D-005 | Numbers in docs | Gap: targets vs measurements | Decided |
+| D-006 | Companion libraries for the planned tools | Follows D-001 | Decided |
+| D-007 | What admission control sheds | Opening question | Decided |
+| D-008 | Where Postgres-as-a-queue stops scaling | Opening question | Decided |
+| D-009 | Black Friday experiment settings | Opening question | Decided |
 | D-010 | Mock Admin API rate limit | Gap: bucket vs workload | Decided |
 | D-011 | Definition of queue wait | Gap: metric undefined | Decided |
-| D-012 | Console pages and actions | PLAN §5 Q7 | Decided |
+| D-012 | Console pages and actions | Opening question | Decided |
 | D-013 | DRR cost unit | Gap: unit cost makes DRR plain WRR | Decided |
 | D-014 | Process layout | Gap: chaos needs separate workers | Decided |
 | D-015 | Job storage and retention | Gap: table design and pruning | Decided |
-| D-016 | Partitions for the sharded queue (3+) | PLAN §5 Q8 | Decided |
+| D-016 | Partitions for the sharded queue (3+) | Opening question | Decided |
 | D-017 | Idempotency helper contract | Gap: helper undefined | Decided |
 | D-018 | Dedupe key retention | Gap: Q4 window undefined | Decided |
 | D-019 | Where shop configuration lives | Gap: config source undefined | Decided |
@@ -75,15 +75,15 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Date:** 2026-11-07 · **Phase:** 0
 - **Question:** The project must use nothing third party beyond what it already plans and download nothing extra. How far does that go, given that the planned stack already needs downloads?
 - **Options:**
-  - A. PLAN stack only: exactly what PLAN.md lists, nothing added.
+  - A. The planned stack only, nothing added.
   - B. Bare minimum: drop rapid, Toxiproxy and Prometheus and write our own replacements.
   - C. Zero downloads: not workable. Go is not installed, and Go has no built-in Postgres driver.
 - **Decision:** A. Allowed: the Go toolchain and standard library, the Postgres 16 image, pgx, rapid, Toxiproxy, Prometheus, React + Vite + TypeScript in `console/`, golangci-lint and govulncheck. Nothing outside that list is added in any phase.
-- **Consequences:** Every design choice must fit inside that list. Other systems (Kafka, Redis, PgBouncer and similar) may appear in `design.md` only as text, for comparison or as "what we would move to". Any later need for something outside the list is a stop-and-ask.
+- **Consequences:** Every design choice must fit inside that list. Other systems (Kafka, Redis, PgBouncer and similar) may appear in `design.md` only as text, for comparison or as "what we would move to". Anything outside the list needs a new decision here.
 
 ## D-002 · Where deficit round robin runs
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** PLAN §5 Q1
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Opening question
 - **Question:** Does a central dispatcher run deficit round robin (DRR), or does each worker schedule itself? Where does the round-robin state live?
 - **Options:**
   - A. One central dispatcher. It keeps DRR state in memory and claims on behalf of workers.
@@ -104,7 +104,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-003 · Lease timeout, heartbeat and slow workers
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** PLAN §5 Q2
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Opening question
 - **Question:** What lease timeout and heartbeat interval? How does the reaper treat a slow but alive worker?
 - **Options:**
   - A. 30 s lease, 10 s heartbeat.
@@ -119,11 +119,11 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Why not B:** a Postgres restart or an injected delay longer than 10 s would expire healthy leases and cause more duplicate runs.
 - **Consequences:**
   - A crashed worker's job waits up to one lease plus one reaper scan before it can run again.
-  - An expired lease counts as a failed attempt (PLAN §3: too many attempts → dead-letter). A job that crashes its worker on every run therefore still ends dead, which Q1 needs.
+  - An expired lease counts as a failed attempt (too many attempts → dead-letter). A job that crashes its worker on every run therefore still ends dead, which Q1 needs.
 
 ## D-004 · Throttle vs failure, retries and the fencing token
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** PLAN §5 Q3
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Opening question
 - **Question:** How is a throttle told apart from a failure, and how is each retried?
 - **Options:**
   - A. A throttle reschedules without using an attempt and pauses the whole shop. A per-shop token bucket prevents throttles up front.
@@ -135,10 +135,10 @@ Each entry gives the question, the options considered, the decision and its cons
   - **`Permanent(err)`:** the job goes straight to dead.
   - **Anything else** (an error, a panic or a hard timeout): a temporary failure. The job retries with exponential backoff and full jitter (2 s base, 5 min cap), and goes dead after 10 attempts.
   - Each job can be throttle-rescheduled at most 50 times. Past that, the job goes dead with reason "throttle budget exhausted", so it can never loop forever.
-  - The dispatcher also keeps a per-shop token bucket that holds claims under the shop's API rate. That is the "rate limits" in PLAN's scope.
+  - The dispatcher also keeps a per-shop token bucket that holds claims under the shop's API rate.
 - **Why not B:** during a throttle, every job of that shop costs a claim and an API call before it is rescheduled.
 - **Why not C:** it breaks Q7.
-- **Fencing token (changes PLAN §3):** Q7 means the attempt number cannot also be the fencing token, so the job keeps two counters:
+- **Fencing token:** Q7 means the attempt number cannot also be the fencing token, so the job keeps two counters:
   - `claim_seq` rises on every claim and is the fencing token.
   - `attempts` rises only on a failure and is the retry budget.
   - The fencing rule becomes: *a worker may complete, fail or reschedule a job only if the job is still running with the same `claim_seq` and lease owner, and its lease has not expired by the database clock. Zero rows updated means the worker lost its lease, and its result is discarded.*
@@ -146,7 +146,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-005 · Numbers in docs
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** the project rules say "never put a number in README.md or docs/ unless a script in the repo produced it", while PLAN asks for non-functional requirements with numbers.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. A number in the docs should come from a script in this repo, but the requirements also need targets with numbers.
 - **Options:**
   - A. The rule covers measured results only.
   - B. Config defaults are allowed, but targets are stated only in words.
@@ -157,10 +157,10 @@ Each entry gives the question, the options considered, the decision and its cons
   - A measured value appears in `README.md` or `docs/` only when it is copied from a file that a repo script wrote under `bench/results/`, and the doc names that file.
   - Estimates and predictions never appear in docs.
 
-## D-006 · Companion libraries for PLAN tools
+## D-006 · Companion libraries for the planned tools
 
 - **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Follows D-001.
-- **Question:** Prometheus and Toxiproxy have Go client libraries that PLAN does not list (`client_golang`, which pulls in protobuf and other modules, and the Toxiproxy Go client). Should we use them?
+- **Question:** Prometheus and Toxiproxy have Go client libraries outside the planned stack (`client_golang`, which pulls in protobuf and other modules, and the Toxiproxy Go client). Should the project use them?
 - **Options:**
   - A. Standard library.
   - B. The client libraries.
@@ -171,7 +171,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-007 · What admission control sheds
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** PLAN §5 Q4
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Opening question
 - **Question:** What does admission control shed first: the noisy shop's work, low-priority work, or new work?
 - **Options:**
   - A. A per-shop backlog limit only.
@@ -190,7 +190,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-008 · Where Postgres-as-a-queue stops scaling
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** PLAN §5 Q5
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Opening question
 - **Question:** Where does Postgres-as-a-queue stop scaling, and what would we move to?
 - **Options:**
   - A. A written analysis, plus a benchmark that measures the limit on this machine.
@@ -202,11 +202,11 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-009 · Black Friday experiment settings
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** PLAN §5 Q6
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Opening question
 - **Question:** What are the final Black Friday settings (shops, rates, spike, workers, handler cost) for this machine (Apple M4, 10 cores, 16 GB)?
 - **Options:**
-  - A. PLAN's settings with a per-shop backlog limit.
-  - B. PLAN's settings with admission control off.
+  - A. The planned settings with a per-shop backlog limit.
+  - B. The planned settings with admission control off.
   - C. A scaled-down version.
 - **Decision:** A. These are settings, not results:
   - **Shops:** 10 shops, weight 1 each. Each sends 20 jobs/s at a steady rate. `loadgen` generates the load open-loop: it does not slow down when jobs back up.
@@ -230,12 +230,12 @@ Each entry gives the question, the options considered, the decision and its cons
   - Capacity and leak rate are set per shop.
   - The Black Friday config sets them so they never throttle.
   - Throttling is exercised by the Q7 integration test with a tiny bucket. An optional throttle-storm bench scenario is planned for Phase 5; if it isn't built, it goes under Follow-ups.
-- **Why not B:** more mock code, and it does not match PLAN's 429 + `Retry-After`.
+- **Why not B:** more mock code, and it does not match a 429 + `Retry-After`.
 - **Why not C:** it mixes throttle handling with scheduling, so a result can't be attributed to either.
 
 ## D-011 · Definition of queue wait
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. PLAN publishes p50/p99 queue wait without defining it.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. The bench publishes p50/p99 queue wait, but nothing defined it.
 - **Options:**
   - A. The wait for the first claim.
   - B. The wait for every claim.
@@ -250,7 +250,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-012 · Console pages and actions
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** PLAN §5 Q7
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Opening question
 - **Options:**
   - A. A per-shop table, sparklines and the DLQ.
   - B. Minimal: the table and the DLQ only.
@@ -274,7 +274,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - Each job kind declares an integer cost of at least 1 (default 1).
   - Each round, a backlogged shop's deficit grows by its weight times the base quantum.
   - The shop may claim while its deficit is at least the cost of its next job, and each claim subtracts that cost.
-- **Changes Q6:** Q6 now reads *"Under saturation, each backlogged shop gets at least its weighted share of cost units, within tolerance."* With a single job kind, as in Black Friday, cost units equal claims. This PR updates the Q6 wording in the project rules and `PLAN.md` to match.
+- **Changes Q6:** Q6 now reads *"Under saturation, each backlogged shop gets at least its weighted share of cost units, within tolerance."* With a single job kind, as in Black Friday, cost units equal claims.
 - **Why not B:** it is weighted round robin under another name.
 - **Why not C:** the charge arrives only after the job finishes, so scheduling decisions use stale data and Q6 is harder to state exactly.
 
@@ -312,12 +312,12 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-016 · Partitions for the sharded queue (3+)
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** PLAN §5 Q8
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Opening question
 - **Question:** How many partitions, where do partition leases live, and how does rebalancing work when a node joins or leaves?
 - **Options:**
   - A. One Postgres with logical partitions.
   - B. Several Postgres shards plus a coordinator database.
-  - C. Leave it for wave 2.
+  - C. Leave it for later.
 - **Decision:** A.
   - **Partitions:** there are 16 fixed partitions. A shop belongs to partition `hash(shop_id) mod 16`, using a stable standard-library hash.
   - **Leases:** partition leases (owner, epoch, expiry) live in a `partitions` table in the same Postgres, timed by the database clock.
@@ -331,7 +331,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-017 · Idempotency helper contract
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. PLAN asks for a helper so that "a duplicate run of a handler has no extra side effects", without defining it.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. The plan was a helper so that "a duplicate run of a handler has no extra side effects", without defining it.
 - **Options:**
   - A. DB effects plus an external idempotency key.
   - B. DB effects only.
@@ -378,7 +378,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-020 · Webhook topics and job handlers
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. PLAN names no topics or handlers.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. No topics or handlers were chosen yet.
 - **Options:**
   - A. One topic and one handler.
   - B. Two topics, the second with a higher DRR cost.
@@ -391,16 +391,16 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-021 · Go toolchain
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. Go and golangci-lint are not installed on this Mac, and the project rules forbid installing anything.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. Go and golangci-lint are not installed on the host, and I want the project to run without installing them.
 - **Options:**
-  - A. The user installs Go and golangci-lint.
+  - A. Install Go and golangci-lint on the host.
   - B. Run the toolchain in Docker.
-- **Decision:** B. Nothing new is installed on the Mac.
+- **Decision:** B. Nothing new is installed on the host.
   - `make` targets run `go`, golangci-lint and govulncheck inside a local tools image built from the official `golang` image.
   - golangci-lint and govulncheck are installed inside that image with `go install` at pinned versions, which the Go checksum database verifies.
   - Module and build caches live in named Docker volumes.
   - Go tests run in a container on the Compose network, so they reach Postgres and Toxiproxy by service name.
-  - The console's `npm` commands run on the host, inside `console/`. Node is already installed and is in PLAN's Install row.
+  - The console's `npm` commands run on the host, inside `console/`. Node is already installed.
 - **Consequences:**
   - The first runs are slower while images build.
   - There is no local Go editor tooling.
@@ -418,7 +418,6 @@ Each entry gives the question, the options considered, the decision and its cons
   - The workflow runs on an Ubuntu runner and uses only GitHub-owned actions, pinned by commit SHA.
   - It calls the same `make` targets as local runs (D-021): lint, `test -race` against Postgres, audit, the console typecheck and build, and a 3-run chaos smoke.
   - The full `make chaos` (D-023) and `make bench` (D-009) run locally, and their result files are committed under `bench/results/`.
-  - The repo's visibility is the user's call and is unchanged.
 
 ## D-023 · Shape of a chaos run
 
@@ -439,16 +438,16 @@ Each entry gives the question, the options considered, the decision and its cons
 
 - **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. The definition of done includes a 3-minute demo video and a 20-minute talk outline.
 - **Options:**
-  - A. The user records from a script.
+  - A. Record it by hand from a script.
   - B. A GIF captured through browser automation.
 - **Decision:** A.
   - In Phase 6, `docs/demo.md` gives the 3-minute script: the commands to run and what to show during the spike. The same phase adds the talk outline.
   - Phase 6 checks that every step in the script works.
-  - The user records and narrates the video.
+  - The video is recorded and narrated by hand.
 
 ## D-025 · How the chaos harness controls containers
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Follows D-021. With no Go on the Mac, the chaos harness runs in a container, and it needs some way to kill workers and restart Postgres.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Follows D-021. With no Go on the host, the chaos harness runs in a container, and it needs some way to kill workers and restart Postgres.
 - **Options:**
   - A. Mount the Docker socket into the harness container only.
   - B. A shell script on the host injects the faults from a schedule the harness writes.
@@ -475,7 +474,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-027 · Black Friday pass target
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. PLAN says the other shops' p99 wait stays "nearly flat" without defining it.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. The hypothesis is that the other shops' p99 wait stays "nearly flat" without defining it.
 - **Options:**
   - A. Relative to warm-up, with slack.
   - B. An absolute ceiling.
@@ -485,13 +484,13 @@ Each entry gives the question, the options considered, the decision and its cons
   - **Why the slack:** the 100 ms absorbs one DRR round when the warm-up p99 is very small.
   - **FIFO:** the FIFO run is reported, not targeted.
   - **Report:** the bench report prints PASS or FAIL for the target.
-  - **If missed:** a missed target is a mid-phase surprise. Work stops and the user decides; the target is never quietly changed.
+  - **If missed:** a missed target is reported as a FAIL. The target is never quietly changed.
 - **Why not B:** an absolute ceiling is not tied to how this machine performs at baseline.
 - **Why not C:** if FIFO happened to look bad enough, a weak DRR result would still pass.
 
 ## D-028 · What "reproduces" means
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. PLAN's definition of done says `make bench` reproduces the chart and every README number. Arrival schedules are seeded, but timing still varies between runs.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. The goal is that `make bench` reproduces the chart and every README number. Arrival schedules are seeded, but timing still varies between runs.
 - **Options:**
   - A. The targets pass, and the numbers fall within ±25%.
   - B. The targets pass, and the numbers are not checked.
@@ -503,7 +502,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-029 · Extra non-functional targets
 
-- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. PLAN asks for non-functional requirements with numbers. These come on top of Q1–Q8, D-026 and D-027.
+- **Date:** 2026-11-07 · **Phase:** 0 · **Source:** Gap. These come on top of Q1–Q8, D-026 and D-027.
 - **Options:** crash recovery within one lease plus one reaper scan; one side effect per job; the baseline keeps up; enqueue p99 at most 50 ms.
 - **Decision:** three targets, each measured by a repo script (D-005):
   - **Crash recovery:** a crashed worker's jobs are claimed again within one lease plus one reaper scan (35 s with the D-003 defaults). Measured from the kill to the last orphaned job's new claim, by a chaos scenario that uses the default lease.
@@ -601,8 +600,8 @@ Each entry gives the question, the options considered, the decision and its cons
   - B. `clock_timestamp()` in the fenced write and the heartbeat only, keeping `now()` elsewhere.
 - **Decision:** A.
   - `statement_timestamp()` is the database clock read when each statement starts. It is still the database's clock, so NFR-14 holds, and it is stable within a statement, so the reaper and claim queries can still use their indexes.
-  - Every statement that sets or checks a lease, a fencing predicate, `run_at` for a retry, or a claim time uses it. Design §6.1, §6.3, §7, §8, §9 and §23 now say so (approved by the user).
-  - Where `requirements.md`, `architecture.md` and the project rules write `now()`, they mean "the database clock", and are unchanged.
+  - Every statement that sets or checks a lease, a fencing predicate, `run_at` for a retry, or a claim time uses it. Design §6.1, §6.3, §7, §8, §9 and §23 now say so.
+  - Where `requirements.md` and `architecture.md` write `now()`, they mean "the database clock", and are unchanged.
 - **Why not B:** two clocks to reason about, and `clock_timestamp()` is volatile, so it can't drive an index scan.
 - **Consequences:** a test holds `run.Tx()` open past the lease and checks that the completion affects 0 rows (P2-1).
 
@@ -639,11 +638,11 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-040 · When a dispatcher that lost the lock tries again
 
-- **Date:** 2026-11-08 · **Phase:** 2 · **Source:** Found in the phase 2 self-review. Design §9 says a standby retries the leader lock every second, but not when a leader that lost its lock connection tries again. In the P2-8 test the old leader reconnected within milliseconds and won the lock straight back, so the standby never took over.
+- **Date:** 2026-11-08 · **Phase:** 2 · **Source:** Found in the phase 2 review. Design §9 says a standby retries the leader lock every second, but not when a leader that lost its lock connection tries again. In the P2-8 test the old leader reconnected within milliseconds and won the lock straight back, so the standby never took over.
 - **Options:**
   - A. After losing the lock, the old leader waits two standby retry intervals before it tries again.
   - B. No wait: the old leader reconnects at once and races the standby.
-- **Decision:** A. Design §9 now says so (approved by the user).
+- **Decision:** A. Design §9 now says so.
   - A waiting standby retries within one interval, so it gets the lock before the old leader comes back.
   - The wait is a multiple of the standby retry setting, with no setting of its own.
 - **Why not B:** the old leader nearly always wins the race, so a leader whose lock connection keeps dropping keeps the lock, and a healthy standby never takes over (P2-8).
@@ -655,7 +654,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. Follow design §9: prune completed jobs, discarded jobs and dedupe keys now.
   - B. Prune completed jobs and dedupe keys now, and add discarded jobs in phase 6 with the discard action.
-- **Decision:** A (the user's choice).
+- **Decision:** A.
   - Tests set `discarded_at` directly, since nothing else can discard a job before phase 6.
   - P3-7 in `phases.md` now reads "every job that is neither completed nor discarded".
 - **Why not B:** the pruner would be split across two phases, and phase 6 would have to remember to finish it.
@@ -666,7 +665,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. A separate Compose project, `jobqueue-chaos`.
   - B. The normal `jobqueue` stack that `make up` runs.
-- **Decision:** A (the user's choice).
+- **Decision:** A.
   - The chaos stack has its own containers, network and Postgres volume, and publishes no ports.
   - The harness acts only on the `worker-1`, `worker-2` and `postgres` containers of that project, found by their Compose labels.
   - `make chaos` and `make chaos-one` remove the chaos stack, volume included, when they end, pass or fail. `make down` removes it too.
@@ -679,7 +678,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - A. A seeded mix of clean restarts and hard kills.
   - B. Clean restarts only (Docker restart, so Postgres shuts down fast, then starts).
   - C. Hard kills only (SIGKILL, then start).
-- **Decision:** A (the user's choice). The seed picks the kind of each Postgres fault.
+- **Decision:** A. The seed picks the kind of each Postgres fault.
 - **Why not B:** WAL crash recovery would never run, and Q1 relies on it through `fsync` and `synchronous_commit`.
 - **Why not C:** the clean-shutdown path would never run.
 
@@ -689,7 +688,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. The length of the fault window.
   - B. A pass/fail target for each run.
-- **Decision:** A (the user's choice).
+- **Decision:** A.
   - Every fault starts and ends within the first 30 s of a run, and the workload is sized to last about that long.
   - A run fails only at the run timeout (120 s). Each run records its duration in its result file.
 - **Why not B:** a run that recovers correctly but slowly would count as a failure, which Q1 does not ask for.
@@ -697,7 +696,7 @@ Each entry gives the question, the options considered, the decision and its cons
 ## D-045 · What makes a dedupe key valid
 
 - **Date:** 2026-11-08 · **Phase:** 3 · **Source:** Follows D-039, which rejected every `dedupe_key` until phase 3.
-- **Decision:** a `dedupe_key` is a non-empty string of at most 255 bytes with no control characters. Anything else is 422 and creates nothing. Design §11.1 now says so (approved by the user).
+- **Decision:** a `dedupe_key` is a non-empty string of at most 255 bytes with no control characters. Anything else is 422 and creates nothing. Design §11.1 now says so.
 - **Consequences:** a webhook ID (a UUID) and a caller's own key both fit.
 
 ## D-046 · Which seeds `make chaos` uses
@@ -706,7 +705,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. A fresh random base seed for each `make chaos`.
   - B. The fixed seeds 1 to 100.
-- **Decision:** A (the user's choice).
+- **Decision:** A.
   - Each `make chaos` picks a random base seed, prints it and records it. Run *i* uses the base plus *i*.
   - `CHAOS_BASE_SEED=<n>` repeats a whole batch, and `CHAOS_SEED=<n> make chaos-one` replays one run.
 - **Why not B:** every batch would run the same 100 schedules and never explore new ones.
@@ -718,7 +717,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - A. Claims and the reaper lock with `FOR NO KEY UPDATE SKIP LOCKED`.
   - B. Drop the foreign key from `idempotency_keys` to `jobs`, and have the pruner delete a pruned job's keys itself.
   - C. Keep the design, and document that a job can't be reaped or claimed while one of its steps is open.
-- **Decision:** A (the user's choice). Design §6.3, §9 and the Q3 row of §13 now say so.
+- **Decision:** A. Design §6.3, §9 and the Q3 row of §13 now say so.
   - `FOR NO KEY UPDATE` still conflicts with itself, so claimers and the reaper exclude each other exactly as before, and Q3 is unchanged. It does not conflict with the `FOR KEY SHARE` lock a foreign key takes.
   - Both statements change only non-key columns, which is what `FOR NO KEY UPDATE` is for. Fenced writes are plain `UPDATE`s, which already take that lock.
   - The pruner's deletes keep `FOR UPDATE`, which a delete needs. A completed job with a step still open is skipped and pruned on a later pass.
@@ -734,7 +733,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - A. `ids` has one ID per request job, in request order. `duplicates` lists the IDs that already existed. The status is 201 if at least one job was created and 200 if every job was a duplicate. An empty `jobs` array is 422.
   - B. Like A, but `duplicates` holds request positions instead of IDs.
   - C. Like A, but the status is always 201.
-- **Decision:** A (the user's choice). Design §11.1 now says so (approved by the user).
+- **Decision:** A. Design §11.1 now says so.
 - **Why not B:** a position says which request job was a duplicate, but the single-job answer already reports the existing ID, and A keeps the two alike.
 - **Why not C:** a retried batch that created nothing would look like a fresh create, unlike a single enqueue, which answers 200.
 
@@ -744,7 +743,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. The number of new jobs in the batch: its size minus the jobs whose dedupe key already exists.
   - B. The whole batch size, duplicates included.
-- **Decision:** A (the user's choice). A rejected single enqueue adds 1.
+- **Decision:** A. A rejected single enqueue adds 1.
 - **Why not B:** it counts jobs that admission never refused. Duplicates don't count toward the limit (AC-2.3), so they are not shed either.
 - **Consequences:** a rejected batch still reads its existing dedupe keys before it takes the shop row lock, as an accepted one does. `shed_total` is written in the same transaction as the check, under the lock.
 
@@ -755,7 +754,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - A. One config file. Each shop gains `mock_api_capacity`, `mock_api_leak_per_sec` and `webhooks_per_sec`. A top-level `dedupe_window_ms` replaces the environment setting. New sections: `mockshop` (retry horizon, backoff, delivery timeout, duplicate odds) and an optional `loadgen` (seed, tick, rates, spike).
   - B. Separate files per tool, with the dedupe window kept in the environment and read by `mockshop` too.
   - C. Environment variables for everything new.
-- **Decision:** A (the user's choice). Design §2, §11.4 and §12 now say so (approved by the user).
+- **Decision:** A. Design §2, §11.4 and §12 now say so.
   - Every process validates the whole file, including that the retry horizon is shorter than the dedupe window (D-018).
   - The `loadgen` section is optional; `loadgen` refuses a file without one. `config/shops.json` has none, and `bench/blackfriday.json` has one.
 - **Why not B:** the dispatcher and `mockshop` could be given different windows, and D-019 and design §17 each expect one file.
@@ -767,7 +766,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. Its arrival: `first_runnable_at`.
   - B. Its first claim: `first_claimed_at`, as the console's read API window does (design §11.1).
-- **Decision:** A (the user's choice). Design §17 now says so (approved by the user).
+- **Decision:** A. Design §17 now says so.
   - Every job that arrived during the spike is checked, including one claimed after the spike ended.
   - The chart uses the same buckets, aligned to the run's first arrival.
 - **Why not B:** a job that arrived during the spike but was claimed after it would fall outside the spike's buckets, so the check would be looser.
@@ -779,7 +778,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - A. Write the raw exports gzipped under `bench/results/<timestamp>/<run>/raw/`, git-ignored. Commit everything else.
   - B. Commit the gzipped raw exports too.
   - C. Commit raw, uncompressed exports.
-- **Decision:** A (the user's choice). Design §17 now says so (approved by the user).
+- **Decision:** A. Design §17 now says so.
   - Each run's committed summary holds the per-shop, per-bucket series the chart is drawn from, so the chart and report can be rebuilt from committed files.
   - README numbers are copied from `summary.json` (D-005).
 - **Why not B or C:** megabytes of permanent git history per bench run, when `make bench` regenerates the raw data.
@@ -790,7 +789,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. Its own Compose project, `jobqueue-bench`, as chaos has (D-042).
   - B. The `make up` stack, wiped before each run.
-- **Decision:** A (the user's choice). Design §17 now says so (approved by the user).
+- **Decision:** A. Design §17 now says so.
   - The bench stack reads `bench/blackfriday.json` and publishes no ports. For each scheduler it is brought up fresh, with its volume removed, and `make bench` removes it when it ends, pass or fail. `make down` removes it too.
   - A running `make up` stack would compete for CPU, which the report can't detect, so the docs say to stop it first.
 - **Why not B:** `make bench` would destroy the development database and leave the stack in bench settings.
@@ -801,7 +800,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. A low steady rate: 1 webhook per second per shop, with some duplicates.
   - B. Off: 0 per shop.
-- **Decision:** A (the user's choice).
+- **Decision:** A.
   - `make up` runs the whole Shopify path live: HMAC, dedupe, `order.tag` and Admin API calls. The console in phase 6 has something to show without the bench.
   - Bench, chaos and test configs set the rate to 0; they enqueue directly.
   - Completed jobs stay in the development database until the pruner removes them (D-015).
@@ -813,7 +812,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. A follow-up.
   - B. Build it in phase 5 as a third bench run, reported but not targeted.
-- **Decision:** A (the user's choice). It is listed under Follow-ups in the phase 5 PR.
+- **Decision:** A. It is listed under Follow-ups in the phase 5 PR.
 - **Why not B:** the phase is already large, and Q7 and the P5-2 tests prove throttle handling against a capacity-1 bucket.
 
 ## D-056 · When `loadgen` stops after the spike
@@ -822,7 +821,7 @@ Each entry gives the question, the options considered, the decision and its cons
 - **Options:**
   - A. Keep the steady rate until every job accepted before the spike ended is terminal, then stop sending.
   - B. Send the steady rate for a fixed tail after the spike, then stop.
-- **Decision:** A (the user's choice). Design §17 now says so (approved by the user).
+- **Decision:** A. Design §17 now says so.
   - `loadgen` remembers each shop's last job accepted before the spike ended and polls `GET /v1/jobs/{id}` for them. A shop's jobs are claimed oldest first, so once those are terminal, the spike's backlog has drained.
   - A setting, `drain_max_ms`, bounds the tail if the drain never finishes.
   - `make bench` then waits until every accepted job is terminal, including the last steady ones.
@@ -830,13 +829,13 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-057 · NFR-12's warm-up window ends one tick early
 
-- **Date:** 2026-11-12 · **Phase:** 5 · **Source:** Mid-phase surprise. The first complete `make bench` failed NFR-12 for shop 1 in both runs, with a max backlog of 224 against the limit of 40.
+- **Date:** 2026-11-12 · **Phase:** 5 · **Source:** The first complete `make bench` failed NFR-12 for shop 1 in both runs, with a max backlog of 224 against the limit of 40.
 - **Finding:** the bench analysis takes T0 from the first arrival, which trails loadgen's own start by a few ms, and it ends the warm-up at T0 + `warmup_ms`. Loadgen starts the spike at its own start + `warmup_ms`, so the spike shop's first spike tick (about 200 jobs at 2,000 jobs/s and a 100 ms tick) was enqueued about 5 ms before the window ended and was counted as warm-up backlog. The raw data of both runs show 224 shop-1 jobs in that tick. Every other shop peaked at 8–12 jobs.
 - **Options:**
   - A. End the NFR-12 window one `tick_ms` before T0 + `warmup_ms`.
   - B. Pass loadgen's start time into the analysis and anchor the phases to it.
   - C. Leave it, and report NFR-12 as failed.
-- **Decision:** A (the user chose to fix the analysis).
+- **Decision:** A.
   - Only the analysis changes. The target (a backlog of at most 2 s of arrivals) and the buckets (D-051) are unchanged.
   - T0 trails loadgen's start by less than one tick, so a window that ends one tick early keeps the spike's first tick out, and it drops at most one tick of steady arrivals.
   - `internal/bench` has a test with a 200-job tick 5 ms before the end (passes) and one a full tick earlier (fails).
@@ -845,7 +844,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-058 · Plan-proof claim and snapshot queries
 
-- **Date:** 2026-11-12 · **Phase:** 5 · **Source:** Mid-phase surprise. The first complete `make bench` failed NFR-9: shops 2–10's p99 queue wait in the spike was 78–93 s against bounds of about 200 ms, DRR completed 169 jobs/s against FIFO's 413, and DRR's drain timed out.
+- **Date:** 2026-11-12 · **Phase:** 5 · **Source:** The first complete `make bench` failed NFR-9: shops 2–10's p99 queue wait in the spike was 78–93 s against bounds of about 200 ms, DRR completed 169 jobs/s against FIFO's 413, and DRR's drain timed out.
 - **Finding:** measured on the bench stack with the real `loadgen`, not assumed.
   - The claim for a small shop (shop 2's one queued job, newer than shop 1's 50,000-job backlog) was planned as a scan of `jobs_queued_fifo` that discarded 49,837 rows: 1,599 buffers and 3.9 ms, against 0.04 ms on `jobs_queued_shop`. It was the active query in 35 of 60 samples, and Postgres sat at 100% of one core from spike onset.
   - The dispatcher's refresh planned its per-shop "has a runnable job" test as a sequential scan of `jobs` (28 ms per refresh live, 165 ms in a worse heap layout).
@@ -855,7 +854,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - A. State the shop as a range, `shop_id >= $2 AND shop_id <= $2`, and order by `shop_id` first, in the single-shop claim and in the snapshot's runnable test. Only `jobs_queued_shop` then supplies the order without a sort, whatever the statistics say.
   - B. Add extended statistics on (state, shop_id) in a migration.
   - C. Raise the DRR quantum.
-- **Decision:** A (the user asked for the diagnosis and the fix; the design's SQL, `WHERE shop_id = $shop`, selects the same rows).
+- **Decision:** A. The design's SQL, `WHERE shop_id = $shop`, selects the same rows.
   - **Superseded in part by D-059:** the range-and-order form alone is not plan-proof. It holds only while the planner's statistics are fresh.
   - Targets, requirements and design docs are unchanged. FIFO's multi-shop claim is unchanged.
   - `internal/store` has a test that builds a flooding shop beside a quiet one, runs ANALYZE, and checks both statements' plans use `jobs_queued_shop` and no sequential scan of `jobs`.
@@ -865,7 +864,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-059 · Planner sorts off for the claim and the snapshot
 
-- **Date:** 2026-11-13 · **Phase:** 5 · **Source:** Mid-phase surprise. After D-058, a full `make bench` passed NFR-11, NFR-12 and every validity check, and DRR matched FIFO's throughput (417 jobs/s each). NFR-9 still failed, but only at spike onset: the four buckets from 120 s to 160 s had p99 up to 16.9 s, and all 26 later buckets passed for every shop.
+- **Date:** 2026-11-13 · **Phase:** 5 · **Source:** After D-058, a full `make bench` passed NFR-11, NFR-12 and every validity check, and DRR matched FIFO's throughput (417 jobs/s each). NFR-9 still failed, but only at spike onset: the four buckets from 120 s to 160 s had p99 up to 16.9 s, and all 26 later buckets passed for every shop.
 - **Finding:** measured on the bench stack with a 120 s warm-up and a 40 s spike.
   - While shop 1's flood was admitted (2,000 jobs/s until the 50,000-job backlog limit), total completions fell from about 400 to about 35 jobs/s, and recovered the moment enqueues were shed. One backend, the dispatcher's, used 296 of 323 CPU ticks in 3 s.
   - `auto_explain` caught the snapshot D-058 wrote as a scan of `jobs_queued_fifo` plus a top-N Sort, once per shop: 18,392 buffers and 46 ms. The planner's statistics were stale just after the flood, so it estimated one matching row, and a Sort of one row looks cheap. The dispatcher runs the snapshot on every wake, and every enqueue wakes it.
@@ -875,7 +874,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - A. Keep D-058's statements, and run the claim transaction and the snapshot with `SET LOCAL enable_sort = off`.
   - B. Replace the snapshot's "has a runnable job" test with `shop_state.backlog`. This changes design §6.1.
   - C. Extended statistics and more frequent ANALYZE on `jobs`. They lag the flood by the autovacuum interval, which is when they are wrong.
-- **Decision:** A (the user asked for the diagnosis, and this follows from it).
+- **Decision:** A.
   - Statements, rows, locks and fencing are unchanged. A disabled Sort is costed, not forbidden, so a statement with no other plan still runs. FIFO's claim runs in the same transaction setup (AC-9.3).
   - The snapshot now runs in a one-statement transaction so the setting can be local.
   - `internal/store` has a test that analyses the table while it holds only finished jobs, adds a 45,000-job flood and one quiet-shop job without a new ANALYZE, and checks both statements' plans use `jobs_queued_shop` alone. It fails when sorts are allowed.
@@ -885,7 +884,7 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-060 · The claim's UPDATE finds jobs by primary key
 
-- **Date:** 2026-11-14 · **Phase:** 5 · **Source:** Mid-phase surprise. After D-059, a full `make bench` passed NFR-11, NFR-12 and the FIFO validity checks, but NFR-9 still failed at spike onset. Shops 2–10 had p99 of 4.9–17.2 s from 120 s to 160 s, against a bound of about 187 ms, and completions fell from about 180 to about 66 jobs/s. Everything from 160 s on passed except two buckets at 220–230 s.
+- **Date:** 2026-11-14 · **Phase:** 5 · **Source:** After D-059, a full `make bench` passed NFR-11, NFR-12 and the FIFO validity checks, but NFR-9 still failed at spike onset. Shops 2–10 had p99 of 4.9–17.2 s from 120 s to 160 s, against a bound of about 187 ms, and completions fell from about 180 to about 66 jobs/s. Everything from 160 s on passed except two buckets at 220–230 s.
 - **Finding:** measured on the bench stack with the real config and an onset-only run.
   - Sampling `pg_stat_activity` at t=139–147 s caught the claim's `UPDATE jobs j ... FROM unnest($1, $2) c, job_kinds k WHERE j.id = c.id ...` using 15–23 ms of CPU per call. Others' completions fell from 190 to 100 jobs/s, and recovered after autoanalyze at about t=145 s.
   - With the jobs statistics stale after the flood, the planner chose a nested loop with a join filter `c.id = j.id` over every queued row. `EXPLAIN` showed 142,000 buffers with 70,000 queued jobs, against about 1,600 with fresh statistics.
@@ -894,7 +893,7 @@ Each entry gives the question, the options considered, the decision and its cons
   - A. Find the jobs with `j.id = ANY($1)`, take each owner from the same position of `$2`, and write the state check as `(j.state || '') = 'queued'`, which no partial index can be proved to cover.
   - B. Run ANALYZE on `jobs` more often. It lags the flood by the autovacuum interval, which is when the statistics are wrong.
   - C. Turn off nested loops for the claim transaction. A blunter setting that affects the other statements in it.
-- **Decision:** A (the user approved the fix on 2026-11-14).
+- **Decision:** A.
   - The rows updated, the locks, the fencing and the `claim_seq` increment are unchanged. A job that is not queued is still not started, and the claim still fails if fewer rows are updated than candidates.
   - `internal/store` has a test that builds the stale-statistics state of D-059 and checks the UPDATE is planned on `jobs_pkey` with no sequential scan and no scan of the queue's indexes.
 - **Why not B:** see B above.
@@ -902,14 +901,14 @@ Each entry gives the question, the options considered, the decision and its cons
 
 ## D-061 · Go 1.27.4 for GO-2026-6859
 
-- **Date:** 2026-11-14 · **Phase:** 5 · **Source:** Mid-phase surprise. `make audit` failed with GO-2026-6859, a `net/http` vulnerability in the Go 1.27.3 standard library, fixed in 1.27.4. `govulncheck` reaches it through `pgtest.New`, which calls `pgx.ParseConfig`.
+- **Date:** 2026-11-14 · **Phase:** 5 · **Source:** `make audit` failed with GO-2026-6859, a `net/http` vulnerability in the Go 1.27.3 standard library, fixed in 1.27.4. `govulncheck` reaches it through `pgtest.New`, which calls `pgx.ParseConfig`.
 - **Options:**
   - A. Move the Go pin from 1.27.3 to 1.27.4 in `go.mod`, `Dockerfile` and `tools/Dockerfile`, with the digest of the official `golang:1.27.4-trixie` multi-arch index.
   - B. Leave the pin and report the failing audit in the PR.
   - C. Make the bump a separate PR.
-- **Decision:** A (the user's choice).
+- **Decision:** A.
   - The new digest is `sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9`, read from the registry's index for `golang:1.27.4-trixie`. The image is the same official one, one patch release newer, and it runs only in Docker.
   - After the change `make audit` reports no vulnerabilities in either `govulncheck` or `npm audit`.
   - The bench runs and the chaos run in this phase's results were built with Go 1.27.3. A patch release changes no behaviour this project depends on, but the results were not repeated on 1.27.4.
-- **Why not B:** the project rules require `make audit` to pass.
+- **Why not B:** `make audit` has to pass before a merge.
 - **Why not C:** the bump is two lines of pins and the PR needs a passing audit now.

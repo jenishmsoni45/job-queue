@@ -4,6 +4,8 @@ This doc says what the queue must do, who it is for, and how each requirement is
 
 **About numbers (D-005):** a value marked *target* is a goal that a named test or script measures. A value marked *setting* is a configuration default. Measured results never appear here. They live in `bench/results/`.
 
+**Status:** phases 1 to 5 are built. US-12, US-13, US-14, AC-17.2, AC-17.3 and US-18 are planned and marked below.
+
 **Delivery semantics:** the queue is at-least-once. A job may run more than once, and handlers are written to be idempotent. Duplicate runs are made harmless by fencing (stale results are discarded) and by the idempotency helper (side effects apply once).
 
 ## 1. Users
@@ -89,12 +91,16 @@ As an ops engineer, I want a flooding shop to have its own new work rejected, no
 - **AC-11.3** Every job rejected with 429 is counted per shop and shown in the console.
 
 ### US-12 · Console: per-shop view
+*Planned, not built yet.*
+
 As an ops engineer, I see every shop on one page that refreshes every 2 s (setting) (D-012).
 - **AC-12.1** For each shop the page shows the backlog, running vs cap, p50 and p99 queue wait over the last minute, throttled-until, and jobs shed by 429.
 - **AC-12.2** For each shop the page shows a sparkline of p99 queue wait over the last 10 min, in 10 s buckets.
 - **AC-12.3** Shop settings are shown read-only.
 
 ### US-13 · Console: dead-letter queue
+*Planned, not built yet.*
+
 As an ops engineer, I can inspect dead jobs, then retry or discard them.
 - **AC-13.1** The DLQ table lists dead, undiscarded jobs, filtered by shop, with the reason and the last error.
 - **AC-13.2** Retry makes a dead job runnable with its attempt and throttle counts reset. If the shop is at its backlog limit, retry returns 429 and the job stays dead (D-032).
@@ -102,6 +108,8 @@ As an ops engineer, I can inspect dead jobs, then retry or discard them.
 - **AC-13.4** Discard keeps the job dead, sets `discarded_at`, and hides it from the DLQ table.
 
 ### US-14 · Metrics
+*Planned, not built yet.*
+
 As an ops engineer, I can scrape the queue's metrics with Prometheus.
 - **AC-14.1** Every role of `queued`, and `mockshop`, serves `/metrics` in the Prometheus text format, written with the standard library (D-006).
 - **AC-14.2** Prometheus in Compose scrapes every target successfully.
@@ -119,10 +127,12 @@ As a reviewer, I can rerun the FIFO-vs-DRR experiment and get the chart and a PA
 ### US-17 · Evidence: reproducibility and the Postgres ceiling
 As a reviewer, I can check that the README's numbers still hold (D-008, D-028).
 - **AC-17.1** Every number in the README is copied from a committed results file and tagged with its source.
-- **AC-17.2** `make bench-check` reruns the bench, then fails if a target fails or if any README number differs from the rerun by more than 25%.
-- **AC-17.3** `make bench-ceiling` raises load until claim p99 gets worse, and writes the measured ceiling to `bench/results/`.
+- **AC-17.2** (planned) `make bench-check` reruns the bench, then fails if a target fails or if any README number differs from the rerun by more than 25%.
+- **AC-17.3** (planned) `make bench-ceiling` raises load until claim p99 gets worse, and writes the measured ceiling to `bench/results/`.
 
-### US-18 · Sharded queue (3+, wave 2)
+### US-18 · Sharded queue
+*Planned, not built yet.*
+
 As a platform engineer, I can run the queue on several nodes, and it fails over when one dies (D-016).
 - **AC-18.1** Each of the 16 partitions has at most one owner at a given epoch, and a node claims only from partitions it owns at the current epoch.
 - **AC-18.2** When a node dies, its partitions are taken over within one partition lease plus one rebalance scan (settings), and no job is lost.
@@ -145,9 +155,9 @@ As a platform engineer, I can run the queue on several nodes, and it fails over 
 | NFR-10 | Crash recovery (D-029): a crashed worker's jobs are claimed again quickly. | Target: ≤ one lease + one reaper scan (35 s with default settings) | chaos recovery scenario |
 | NFR-11 | One effect per job (D-029): `mockshop` applies each job's tag mutation once, even when the handler ran more than once. | Target: every completed `order.tag` job has exactly one applied mutation, and no job has more than one | `make bench`, `make chaos` (from phase 5) |
 | NFR-12 | Baseline keeps up (D-029): during the Black Friday warm-up, no shop's backlog grows. | Target: each shop's backlog stays ≤ 2 s of its arrivals (40 jobs at 20 jobs/s) throughout warm-up | `make bench` report |
-| NFR-13 | Reproducibility (D-028): a rerun passes the same targets, and README numbers hold. | Target: every README number within ±25% of the rerun | `make bench-check` |
+| NFR-13 | Reproducibility (D-028): a rerun passes the same targets, and README numbers hold. | Target: every README number within ±25% of the rerun | `make bench-check` (planned) |
 | NFR-14 | Leases and timestamps use the database clock (`now()`), never a worker's clock. | Rule | code review, plus `tests/adversarial` with skewed worker clocks |
-| NFR-15 | Everything runs locally in Docker Compose, using only the PLAN stack (D-001, D-006, D-021). | Rule | Phase 1 checks on the Compose file and lockfiles |
+| NFR-15 | Everything runs locally in Docker Compose, using only the planned stack (D-001, D-006, D-021). | Rule | Phase 1 checks on the Compose file and lockfiles |
 | NFR-16 | Security: HMAC checked in constant time, published ports bound to 127.0.0.1, no real secrets in the repo, Docker socket only under the `chaos` profile (D-025). | Rule | `tests/adversarial`, a Compose config check |
 | NFR-17 | Quality gates: golangci-lint is clean, Go tests run with `-race`, govulncheck and `npm audit` pass. | Rule | `make lint`, `make test`, `make audit`, CI |
 
@@ -161,6 +171,6 @@ Measured results that are published but have no target: throughput, per-shop p50
 - A real Shopify app, or any call to real Shopify. `mockshop` simulates the webhooks and the Admin API.
 - Job priorities and a global backlog cap (D-007).
 - A second webhook topic or handler (D-020).
-- A dispatcher that keeps claiming through a leader change; wave 1 relies on restart plus the advisory lock (D-002).
+- A dispatcher that keeps claiming through a leader change; for now it relies on restart plus the advisory lock (D-002).
 - Strict per-shop ordering. Jobs are claimed oldest-runnable-first within a shop, but retries and throttles reorder them.
 - Workflows, job dependencies, cron schedules and cancellation of running jobs.

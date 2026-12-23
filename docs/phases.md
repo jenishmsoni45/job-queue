@@ -1,9 +1,11 @@
 # Phases
 
-Each phase is one PR, started only when asked ("Start phase N") and run by the workflow in the project rules. A phase is done when every acceptance criterion below has code and a test that proves it, and when `make lint`, `make test` and `make audit` pass, along with any check the phase names.
+**Status:** phases 0 to 5 are done. Phases 6 and 7 are not started.
+
+Each phase is one PR. A phase is done when every acceptance criterion below has code and a test that proves it, and when `make lint`, `make test` and `make audit` pass, along with any check the phase names.
 
 - **Criterion IDs:** each criterion has an ID of the form `P<phase>-<n>`. It cites the requirement it serves: AC-x.y and NFR-n in [`requirements.md`](requirements.md), Q1–Q8 invariants, and D-xxx decisions.
-- **Values:** every value is a setting or a target (D-005). If a target is missed, work stops and the user decides (D-027).
+- **Values:** every value is a setting or a target (D-005). A missed target is reported as a FAIL (D-027).
 
 | Phase | Dates | Theme | Done when |
 |---|---|---|---|
@@ -21,7 +23,7 @@ Each phase is one PR, started only when asked ("Start phase N") and run by the w
 ## Phase 1 · Scaffold (Nov 30)
 
 **Scope**
-- The repo layout from PLAN §7, plus `config/` and `tools/`.
+- The repo layout, plus `config/` and `tools/`.
 - **Go module and tools image:**
   - `go.mod` names the module `github.com/jenishmsoni45/job-queue` and pins the current stable Go release. The only Go dependency is pgx.
   - `tools/Dockerfile` builds from the official `golang` image, pinned by version and digest. It installs golangci-lint and govulncheck with `go install` at pinned versions (D-021).
@@ -43,7 +45,7 @@ Each phase is one PR, started only when asked ("Start phase N") and run by the w
 
 **Acceptance criteria**
 - **P1-1** `make up` brings every default-profile service to healthy in `docker compose ps`; the one-shot `migrate` instead exits 0 (D-033). `make down` leaves no project container running.
-- **P1-2** `make lint`, `make test` (with `-race`) and `make audit` pass. Every Go step runs inside the tools image, and nothing is installed on the Mac (D-021).
+- **P1-2** `make lint`, `make test` (with `-race`) and `make audit` pass. Every Go step runs inside the tools image, and nothing is installed on the host (D-021).
 - **P1-3** CI runs on the PR and is green.
 - **P1-4** Running the migration runner twice leaves the schema unchanged. Two runners started at once apply each migration exactly once.
 - **P1-5** The compose check passes (NFR-15, NFR-16):
@@ -178,7 +180,7 @@ Each phase is one PR, started only when asked ("Start phase N") and run by the w
 - **P5-4** **Q4 end to end:** a webhook delivered k times, sequentially and concurrently, creates exactly one job (AC-8.2, AC-8.3). At the limit, a new webhook gets 429 and a duplicate gets 200 (AC-8.4).
 - **P5-5** Unit tests of `mockshop`'s leaky bucket show the level, the leak and the `Retry-After` math agree with design §12. A repeated `Idempotency-Key` applies nothing.
 - **P5-6** `make bench` writes every output listed in design §17 for both runs. The two runs differ only in the scheduler, which the report checks by diffing their effective configs.
-- **P5-7** The report shows PASS for NFR-9 (Black Friday fairness), NFR-11 (one effect per job) and NFR-12 (baseline keeps up). A FAIL is a stop-and-ask, never a change to the target.
+- **P5-7** The report shows PASS for NFR-9 (Black Friday fairness), NFR-11 (one effect per job) and NFR-12 (baseline keeps up). A FAIL never leads to a changed target (D-027). In the three committed runs, NFR-9 passed once and failed twice; NFR-11 and NFR-12 passed every time.
 - **P5-8** A second `make bench` run on this machine also passes every target, meeting the first half of D-028.
 - **P5-9** Chaos runs with `mockshop` meet NFR-11.
 
@@ -199,7 +201,7 @@ Each phase is one PR, started only when asked ("Start phase N") and run by the w
   - `make bench-check` (D-028), which reruns the bench, checks the targets, and compares every tagged README number with the rerun, failing beyond ±25%.
 - **README:**
   - Every number is copied from `bench/results/` and tagged with its source file (D-005).
-  - It has a section on how the project was built under the plan and review, and how it was verified.
+  - It has a section on how the project was built and how it was verified.
 - **Docs:**
   - `docs/postmortem.md` covers one real bug found during the build.
   - `docs/demo.md` is the 3-minute demo script, and `docs/talk.md` is the 20-minute talk outline (D-024).
@@ -214,7 +216,6 @@ Each phase is one PR, started only when asked ("Start phase N") and run by the w
 - **P6-5** AC-17.1 and AC-17.2 (NFR-13): every README number is tagged with its source file, and `make bench-check` passes.
 - **P6-6** `docs/postmortem.md` describes a real bug from this build, with links to the commits that introduced and fixed it.
 - **P6-7** Every step in `docs/demo.md` was run and works. `docs/talk.md` exists.
-- **P6-8** The definition of done in PLAN §9 is ticked, item by item, in the PR, with evidence for each.
 
 **Tests to add:** read API tests, DLQ tests (D-032), the metrics format test, the Prometheus targets script, and the README number-tag check.
 
