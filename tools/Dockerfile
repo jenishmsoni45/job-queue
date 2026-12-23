@@ -1,4 +1,4 @@
-# Tools image (D-021): every Go command runs here, so nothing is installed on the Mac.
+# Tools image (D-021): every Go command runs here, so nothing is installed on the host.
 # The official golang image, pinned by version and multi-arch index digest.
 FROM golang:1.27.4-trixie@sha256:b54b2639de8c1bfe538ec5ffc45f29b1932235ac5f6d63c059853646677112d9
 

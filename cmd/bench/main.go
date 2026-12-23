@@ -73,7 +73,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		var pass bool
 		pass, err = reportCmd(args[1:], stdout)
 		if err == nil && !pass {
-			_, _ = fmt.Fprintln(stderr, "bench: a target or validity check FAILED; see report.md. This is a stop-and-ask (P5-7).")
+			_, _ = fmt.Fprintln(stderr, "bench: a target or validity check FAILED; see report.md.")
 			return 1
 		}
 	default:
