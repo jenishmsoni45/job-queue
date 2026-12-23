@@ -67,7 +67,7 @@ flowchart LR
 | A backlog limit per shop (D-007) | Only the shop that floods gets rejected | No global limit yet |
 | Postgres as the queue (D-008, D-015) | Enqueue, dedupe and limits commit together | One primary is the ceiling, and it isn't measured yet |
 
-[`docs/decisions.md`](docs/decisions.md) has all 61, with the options I turned down.
+[`docs/decisions.md`](docs/decisions.md) has all 62, with the options I turned down.
 
 ## What broke
 

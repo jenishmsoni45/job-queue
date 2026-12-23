@@ -67,6 +67,7 @@ Each entry gives the question, the options considered, the decision and its cons
 | D-059 | Planner sorts off for the claim and the snapshot | Phase 5: second bench run, NFR-9 failed at spike onset | Decided |
 | D-060 | The claim's UPDATE finds jobs by primary key | Phase 5: third bench run, NFR-9 failed at spike onset | Decided |
 | D-061 | Go 1.27.4 for GO-2026-6859 | Phase 5: `make audit` failed | Decided |
+| D-062 | Go 1.27.5 and Vite 8.3.7 | New security advisories | Decided |
 
 ---
 
@@ -912,3 +913,16 @@ Each entry gives the question, the options considered, the decision and its cons
   - The bench runs and the chaos run in this phase's results were built with Go 1.27.3. A patch release changes no behaviour this project depends on, but the results were not repeated on 1.27.4.
 - **Why not B:** `make audit` has to pass before a merge.
 - **Why not C:** the bump is two lines of pins and the PR needs a passing audit now.
+
+## D-062 · Go 1.27.5 and Vite 8.3.7
+
+- **Date:** 2026-12-22 · **Source:** Advisories published since the last audit.
+  - Go 1.27.4's standard library has six (GO-2026-7037, 7038, 7039, 7049, 7051 and 7052), all fixed in 1.27.5.
+  - Vite 8.3.5 has GHSA-p4f5-76q4-ffq7: a development server exposed to the network can be made to run code. It is fixed in 8.3.7. It affects only `npm run dev` in `console/`, not anything the queue runs.
+- **Options for Vite:**
+  - A. 8.3.7, the first fixed release of the version line in use.
+  - B. 8.4.5, the newest release.
+- **Decision:** move Go to 1.27.5 in `go.mod`, `Dockerfile` and `tools/Dockerfile`, and Vite to 8.3.7 (A).
+  - The new image digest is `sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50`, read from the registry's index for `golang:1.27.5-trixie`.
+- **Why not B:** it is a day old and brings changes that have nothing to do with the fix.
+- **Consequences:** the committed bench and chaos results were built with earlier Go releases and were not repeated.
