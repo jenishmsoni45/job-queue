@@ -385,6 +385,8 @@ func Key(jobID int64, step string) string // "job-<id>-<step>"
 | `POST /v1/dlq/retry-all?shop=` | retry oldest first while they fit | 200 `{retried, still_dead}` |
 | `GET /healthz`, `GET /metrics`, `GET /` | health, metrics, console files | |
 
+The `/v1/shops` and `/v1/dlq` rows, `/metrics` and the console files are planned and not built yet (phase 6).
+
 **Enqueue validation (D-039):** a request is checked in full before anything is written, and any failure creates nothing.
 - 413: the body is larger than the max request body.
 - 422: the body is not a single JSON object, it has a field not listed above, `shop` or `kind` is empty, `payload` is missing or not a JSON object, `run_at` is not an RFC 3339 time, `dedupe_key` is empty, longer than 255 bytes or contains control characters (D-045), or the kind is unknown.
@@ -499,7 +501,7 @@ Handlers are registered by kind. Test-only kinds (used by chaos runs and invaria
 - **Network exposure:** every published port is bound to `127.0.0.1`. The console and the read and DLQ APIs have no auth (a non-goal), which is acceptable only because nothing listens beyond localhost. A Phase 1 check fails if any port in the Compose file is published without `127.0.0.1`.
 - **Docker socket:** only the chaos harness container gets it, under the `chaos` profile (D-025). That container has full control of Docker Desktop while it runs. The queue services never get the socket.
 - **SQL:** every query is parameterized through pgx. Nothing shells out.
-- **Dependencies:** only the PLAN stack (D-001, D-006), pinned in `go.sum`, `package-lock.json` and the Compose file. The console's `.npmrc` sets `ignore-scripts=true`. `make audit` runs govulncheck and `npm audit`.
+- **Dependencies:** only the planned stack (D-001, D-006), pinned in `go.sum`, `package-lock.json` and the Compose file. The console's `.npmrc` sets `ignore-scripts=true`. `make audit` runs govulncheck and `npm audit`.
 
 ## 16. Test plan
 
@@ -546,7 +548,7 @@ Handlers are registered by kind. Test-only kinds (used by chaos runs and invaria
 - **Validity:**
   - Everything shares one machine, including Docker Desktop's VM, so absolute numbers are machine-specific and the report records the machine.
   - The FIFO run claims in batches exactly as DRR does, so FIFO isn't handicapped by claim overhead.
-  - A missed target is a mid-phase surprise: work stops and the user decides. The target is never quietly changed (D-027).
+  - A missed target is reported as a FAIL. The target is never quietly changed (D-027).
 - **Throttle storm (optional, D-010):** the same setup with a small `mockshop` bucket for shop 1, to show throttle handling. If it isn't built in phase 5, it is listed under follow-ups.
 
 ## 18. Chaos harness (D-023, D-025)
@@ -568,6 +570,8 @@ Handlers are registered by kind. Test-only kinds (used by chaos runs and invaria
 
 ## 19. Metrics
 
+*Planned, not built yet (phase 6).*
+
 The text format is written by hand (D-006). Each process serves `/metrics`.
 
 - `jobs_enqueued_total{shop}`, `jobs_shed_total{shop}`, `jobs_duplicate_total{shop}`
@@ -586,19 +590,19 @@ The text format is written by hand (D-006). Each process serves `/metrics`.
   - Mitigations: batched heartbeats, pruning, and, if needed, a partitioned `jobs` table so old partitions are dropped rather than deleted.
 - **Hot rows:** a shop's `shop_state` row is updated by every enqueue and every terminal result for that shop, and its lock serializes them. Batching (D-030) reduces that for enqueues.
 - **Single primary:** all writes and all WAL go through one server, and the claim path is a single dispatcher. Read replicas don't help claims.
-- **Connections:** every worker process holds connections. At many processes, a pooler becomes necessary; pooling is outside the PLAN stack, so it appears here as text only (D-001).
+- **Connections:** every worker process holds connections. At many processes, a pooler becomes necessary; pooling is outside the planned stack, so it appears here as text only (D-001).
 - **O(shops) refresh:** the dispatcher refresh is one query per refresh interval with one row per shop. At very large shop counts, it needs push-based eligibility instead.
 - **What to move to:**
   - A partitioned log (a Kafka-style system) for ingest and per-tenant ordering, with Postgres kept for state.
   - Or Postgres sharded by tenant, as in phase 7 and Shopify's pods.
   - Both appear here as text only.
-- **Measured ceiling:** `make bench-ceiling` (phase 6) raises load until claim p99 gets worse. This section cites the ceiling only from that script's output.
+- **Measured ceiling:** `make bench-ceiling` (planned, phase 6) raises load until claim p99 gets worse. This section cites the ceiling only from that script's output.
 
 ## 21. Alternatives rejected
 
 | Alternative | Why not |
 |---|---|
-| Wrap Sidekiq, Solid Queue or River | The point is to own the delivery semantics (PLAN §1) |
+| Wrap Sidekiq, Solid Queue or River | The point is to own the delivery semantics |
 | Exactly-once delivery | Not achievable once handlers call external systems; at-least-once plus fencing plus idempotent side effects is honest (non-goal) |
 | Workers schedule themselves with DRR state in the database | Hot shared rows serialize claims, and fairness becomes approximate (D-002) |
 | Leaderless stride scheduling | It is weighted fair queuing, not DRR, and drifts when claimers compete (D-002) |
@@ -607,12 +611,12 @@ The text format is written by hand (D-006). Each process serves `/metrics`.
 | Split ready/claimed tables (Solid Queue style) | Every transition moves rows, and fencing spans two tables (D-015) |
 | Dedupe key as a unique column on `jobs` | Pruning would reopen dedupe (D-018) |
 | Shorter leases (10 s) | Postgres restarts and injected latency would expire healthy leases (D-003) |
-| Redis, Kafka, a pooler, or Prometheus and Toxiproxy client libraries | Outside the PLAN stack (D-001, D-006) |
+| Redis, Kafka, a pooler, or Prometheus and Toxiproxy client libraries | Outside the planned stack (D-001, D-006) |
 | A migration tool or a YAML config | Third-party; the Go standard library and JSON are enough (D-001, D-019) |
 
 ## 22. Prior art
 
-These descriptions come from each project's public documentation. Phase 6 checks them again before the README cites them.
+These descriptions come from each project's public documentation. They still need a check against current docs (phase 6).
 
 - **Solid Queue** (the default job backend in new Rails 8 apps):
   - It is database-backed and polls with `FOR UPDATE SKIP LOCKED`.

@@ -1,7 +1,7 @@
 // Package compose checks the Compose file and the lockfiles against NFR-15 and
 // NFR-16: pinned images, loopback-only ports, healthchecks and a durable
 // Postgres (P1-5), only the chaos harness mounting the Docker socket, and only
-// under the chaos profile (P3-8, D-025), and only the PLAN stack in go.mod and
+// under the chaos profile (P3-8, D-025), and only the planned stack in go.mod and
 // console/ (P1-6).
 //
 // The Go tests run in the tools container, which has no Docker CLI (D-021), so

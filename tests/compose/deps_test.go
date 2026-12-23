@@ -69,7 +69,7 @@ func directGoRequires(t *testing.T, goMod string) []string {
 	return direct
 }
 
-// NFR-15: Go uses only the PLAN stack, pinned in go.sum. Phase 1 needs pgx only.
+// NFR-15: Go uses only the planned stack, pinned in go.sum. Phase 1 needs pgx only.
 func TestGoModulesAreThePlanStack(t *testing.T) {
 	direct := directGoRequires(t, filepath.Join(repoRoot, "go.mod"))
 	if !slices.Contains(direct, "github.com/jackc/pgx/v5") {
@@ -77,7 +77,7 @@ func TestGoModulesAreThePlanStack(t *testing.T) {
 	}
 	for _, m := range direct {
 		if !allowedGoModules[m] {
-			t.Errorf("go.mod requires %s, which is outside the PLAN stack (D-001, D-006)", m)
+			t.Errorf("go.mod requires %s, which is outside the planned stack (D-001, D-006)", m)
 		}
 	}
 	if info, err := os.Stat(filepath.Join(repoRoot, "go.sum")); err != nil || info.Size() == 0 {
@@ -87,7 +87,7 @@ func TestGoModulesAreThePlanStack(t *testing.T) {
 
 var exactVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 
-// NFR-15 and P1-6: the console uses only the PLAN stack, every package is pinned
+// NFR-15 and P1-6: the console uses only the planned stack, every package is pinned
 // to an exact version, the lockfile matches package.json, and install scripts
 // are off.
 func TestConsoleDependencies(t *testing.T) {
@@ -106,7 +106,7 @@ func TestConsoleDependencies(t *testing.T) {
 	}
 	for name, version := range all {
 		if !allowedNPMPackages[name] {
-			t.Errorf("console depends on %s, which is outside the PLAN stack (D-001)", name)
+			t.Errorf("console depends on %s, which is outside the planned stack (D-001)", name)
 		}
 		if !exactVersion.MatchString(version) {
 			t.Errorf("console pins %s to %q, want an exact version such as 1.2.3", name, version)
